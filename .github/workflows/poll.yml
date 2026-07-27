@@ -1,0 +1,35 @@
+
+name: 定时检查提现
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  poll:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - run: npm install
+
+      - run: node run-once.js
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          RCPPAY_COOKIE: ${{ secrets.RCPPAY_COOKIE }}
+
+      - name: 保存这次运行的状态
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add seen-ids.json update-offset.json
+          git commit -m "更新状态" || echo "没有变化"
+          git push
