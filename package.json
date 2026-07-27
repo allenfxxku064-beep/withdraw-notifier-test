@@ -1,0 +1,13 @@
+{
+  "name": "withdraw-notifier",
+  "version": "1.0.0",
+  "description": "读取rcppay提现数据，格式化后推送到Telegram用户",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5"
+  }
+}
