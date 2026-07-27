@@ -1,13 +1,13 @@
 // 这是"单次执行"版本，专门给 GitHub Actions 免费定时任务用
 // 每次被触发就跑一遍：检查新完成的提现->推送通知，同时处理一批用户发来的指令，然后退出
 import fs from 'fs';
-
+ 
 const BOT_TOKEN = process.env.BOT_TOKEN;
 const RCPPAY_COOKIE = process.env.RCPPAY_COOKIE;
-
+ 
 const SEEN_FILE = './seen-ids.json';
 const OFFSET_FILE = './update-offset.json';
-
+ 
 function loadJSON(path, fallback) {
   try {
     return JSON.parse(fs.readFileSync(path, 'utf-8'));
@@ -18,13 +18,13 @@ function loadJSON(path, fallback) {
 function saveJSON(path, data) {
   fs.writeFileSync(path, JSON.stringify(data));
 }
-
+ 
 const STATUS_MAP = {
   5: { emoji: '🟢', text: '成功' },
   // 遇到其他状态码后在这里补充
 };
 const CURRENCY_MAP = { 1: 'USDT' };
-
+ 
 function formatStatus(code) {
   const f = STATUS_MAP[code];
   return f ? `${f.emoji} <b>${f.text}</b>` : `⚪ <b>状态码${code}（未知）</b>`;
@@ -45,7 +45,7 @@ function buildMessage(r) {
   }
   return lines.join('\n');
 }
-
+ 
 async function fetchWithdrawals() {
   const now = new Date();
   const start = new Date(now); start.setHours(0, 0, 0, 0);
@@ -57,7 +57,7 @@ async function fetchWithdrawals() {
   const data = await res.json();
   return data.data || [];
 }
-
+ 
 async function sendTelegramMessage(chatId, text) {
   const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
     method: 'POST',
@@ -67,7 +67,7 @@ async function sendTelegramMessage(chatId, text) {
   const result = await res.json();
   if (!result.ok) console.error(`发送失败(${chatId})：`, result.description);
 }
-
+ 
 async function pushNewCompletions() {
   const seenIds = new Set(loadJSON(SEEN_FILE, []));
   let records;
@@ -85,13 +85,13 @@ async function pushNewCompletions() {
   }
   saveJSON(SEEN_FILE, [...seenIds]);
 }
-
+ 
 async function handleCommands() {
   let offset = loadJSON(OFFSET_FILE, 0);
   const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/getUpdates?offset=${offset}&timeout=0`);
   const data = await res.json();
   if (!data.ok) { console.error('[getUpdates错误]', data.description); return; }
-
+ 
   for (const update of data.result) {
     offset = update.update_id + 1;
     const msg = update.message;
@@ -99,7 +99,7 @@ async function handleCommands() {
     const text = msg.text.trim();
     const senderId = msg.from.id;
     const chatId = msg.chat.id;
-
+ 
     if (['提现', '/withdraw', '状态', '/status'].includes(text)) {
       try {
         const all = await fetchWithdrawals();
@@ -122,12 +122,18 @@ async function handleCommands() {
   }
   saveJSON(OFFSET_FILE, offset);
 }
-
+ 
+function ensureStateFilesExist() {
+  if (!fs.existsSync(SEEN_FILE)) saveJSON(SEEN_FILE, []);
+  if (!fs.existsSync(OFFSET_FILE)) saveJSON(OFFSET_FILE, 0);
+}
+ 
 async function main() {
+  ensureStateFilesExist();
   console.log('开始本轮检查...');
   await pushNewCompletions();
   await handleCommands();
   console.log('本轮结束');
 }
-
+ 
 main();
